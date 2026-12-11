@@ -86,7 +86,7 @@ export const sampleQuestionBank = [
   }
 ];
 
-export const defaultQuestionBankURL = new URL("../banks/autumn-2026.json", import.meta.url);
+export const defaultQuestionBankURL = new URL("../banks/autumn-2026.json?v=autumn-2026-2", import.meta.url);
 
 export function getCustomQuestions(savedBank, defaultBank) {
   const builtIns = new Map([...sampleQuestionBank, ...defaultBank].map((question) => [question.id, JSON.stringify(question)]));

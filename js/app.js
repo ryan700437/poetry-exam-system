@@ -10,13 +10,13 @@ import {
   isAnswered,
   shuffle,
   validateQuestionBank,
-} from "./core.js";
-import { defaultQuestionBankURL, getCustomQuestions, mergeQuestionBanks, sampleQuestionBank } from "./data.js";
+} from "./core.js?v=autumn-2026-2";
+import { defaultQuestionBankURL, getCustomQuestions, mergeQuestionBanks, sampleQuestionBank } from "./data.js?v=autumn-2026-2";
 import { createStorage } from "./storage.js";
 
 const store = createStorage();
 const typeShort = { choice: "单", multiple: "多", fill: "填", judge: "判", match: "连", clue: "猜", recite: "默" };
-let defaultQuestionBank = sampleQuestionBank;
+let defaultQuestionBank = [];
 const state = {
   bank: [],
   customQuestions: [],
@@ -446,13 +446,14 @@ function bindEvents() {
 
 async function init() {
   try {
-    const response = await fetch(defaultQuestionBankURL);
+    const response = await fetch(defaultQuestionBankURL, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = validateQuestionBank(await response.json());
     if (!result.valid) throw new Error(result.errors[0]);
     defaultQuestionBank = result.questions;
   } catch {
-    showToast("秋季题库暂时无法加载，已显示示例题。请刷新重试。");
+    $("#bank-load-notice").hidden = false;
+    $("#retry-bank-load").addEventListener("click", () => location.reload());
   }
   const saved = validateQuestionBank(store.loadBank([]));
   state.customQuestions = saved.valid ? getCustomQuestions(saved.questions, defaultQuestionBank) : [];
