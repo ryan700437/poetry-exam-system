@@ -10,7 +10,7 @@
       content="支持随机组卷、自动批卷、错题练习和本地成绩统计的中文诗词考试系统。"
     />
     <title>诗卷 · 中文诗词考试</title>
-    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/style.css?v=autumn-2026-2" />
   </head>
   <body>
     <div class="paper-texture" aria-hidden="true"></div>
@@ -32,6 +32,10 @@
     </header>
 
     <main id="app" tabindex="-1">
+      <div class="wrap bank-load-notice" id="bank-load-notice" hidden>
+        <p role="alert">200 道秋季题库暂时无法加载。请重试。</p>
+        <button class="button ghost" id="retry-bank-load" type="button">重新加载题库</button>
+      </div>
       <section class="view active" data-view="home" aria-labelledby="home-title">
         <div class="hero wrap">
           <div class="hero-copy">
@@ -136,6 +140,6 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/app.js?v=autumn-2026-2"></script>
   </body>
 </html>
