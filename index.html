@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#183f3b" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta
+      name="description"
+      content="支持随机组卷、自动批卷、错题练习和本地成绩统计的中文诗词考试系统。"
+    />
+    <title>诗卷 · 中文诗词考试</title>
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <div class="paper-texture" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="#home" data-view-link="home" aria-label="诗卷首页">
+        <span class="brand-seal" aria-hidden="true">诗</span>
+        <span><strong>诗卷</strong><small>中文诗词考试</small></span>
+      </a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
+        <span class="sr-only">打开导航</span><span></span><span></span><span></span>
+      </button>
+      <nav class="main-nav" id="main-nav" aria-label="主导航">
+        <a href="#home" data-view-link="home" class="active">首页</a>
+        <a href="#setup" data-view-link="setup">开始考试</a>
+        <a href="#bank" data-view-link="bank">题库</a>
+        <a href="#mistakes" data-view-link="mistakes">错题本</a>
+        <a href="#history" data-view-link="history">成绩</a>
+      </nav>
+    </header>
+
+    <main id="app" tabindex="-1">
+      <section class="view active" data-view="home" aria-labelledby="home-title">
+        <div class="hero wrap">
+          <div class="hero-copy">
+            <p class="eyebrow">一卷在手 · 千年诗心</p>
+            <h1 id="home-title">让每一次作答，<br /><em>都与诗意重逢</em></h1>
+            <p class="hero-intro">随机组卷、自动批改、错题再练。无需注册，学习记录只留在你的浏览器。</p>
+            <div class="hero-actions">
+              <button class="button primary" type="button" data-go="setup">开始一场考试</button>
+              <button class="button ghost" type="button" data-go="mistakes">练习错题</button>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <span class="moon"></span>
+            <div class="poem-card">
+              <span>春眠不觉晓</span><span>处处闻啼鸟</span><span>夜来风雨声</span><span>花落知多少</span>
+              <small>—— 孟浩然《春晓》</small>
+            </div>
+            <span class="mountain mountain-one"></span><span class="mountain mountain-two"></span>
+          </div>
+        </div>
+
+        <div class="wrap home-grid" id="home-stats" aria-live="polite"></div>
+
+        <div class="wrap feature-strip">
+          <article><span>壹</span><div><h2>四种题型</h2><p>选择、填空、判断、默写，全面检验诗词积累。</p></div></article>
+          <article><span>贰</span><div><h2>即时反馈</h2><p>自动批卷并展示解析，知识缺口清晰可见。</p></div></article>
+          <article><span>叁</span><div><h2>循迹温习</h2><p>错题自动归集，针对薄弱内容反复练习。</p></div></article>
+        </div>
+      </section>
+
+      <section class="view wrap narrow" data-view="setup" aria-labelledby="setup-title">
+        <div class="section-heading">
+          <p class="eyebrow">自定义试卷</p><h1 id="setup-title">今日诗词小考</h1>
+          <p>选择每类题目的数量，系统将从题库中随机抽取。</p>
+        </div>
+        <div id="resume-slot"></div>
+        <form class="panel setup-form" id="exam-setup-form">
+          <fieldset>
+            <legend>试卷题量</legend>
+            <div class="count-grid" id="question-counts"></div>
+          </fieldset>
+          <div class="setup-options">
+            <label for="duration"><span>考试时长</span><small>到时将自动交卷</small></label>
+            <div class="select-wrap"><select id="duration" name="duration"><option value="5">5 分钟</option><option value="10" selected>10 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option></select></div>
+          </div>
+          <div class="paper-summary" id="paper-summary"></div>
+          <button class="button primary wide" type="submit">生成试卷并开始</button>
+        </form>
+      </section>
+
+      <section class="view wrap" data-view="exam" aria-labelledby="exam-title">
+        <div class="exam-topbar">
+          <div><p class="eyebrow">正在考试</p><h1 id="exam-title">诗词综合试卷</h1></div>
+          <div class="timer" id="timer" aria-live="polite"><span>剩余时间</span><strong>--:--</strong></div>
+        </div>
+        <div class="exam-layout">
+          <form id="exam-form" class="question-list"></form>
+          <aside class="answer-sheet panel" id="answer-sheet"></aside>
+        </div>
+      </section>
+
+      <section class="view wrap" data-view="result" aria-labelledby="result-title">
+        <div id="result-content"></div>
+      </section>
+
+      <section class="view wrap" data-view="bank" aria-labelledby="bank-title">
+        <div class="section-heading heading-row">
+          <div><p class="eyebrow">题库管理</p><h1 id="bank-title">我的诗词题库</h1><p>导入 JSON 题库，数据将保存在当前浏览器。</p></div>
+          <div class="heading-actions"><button class="button ghost" id="export-bank" type="button">导出题库</button><button class="button primary" id="open-import" type="button">导入题库</button></div>
+        </div>
+        <div class="bank-overview" id="bank-overview"></div>
+        <div class="panel table-panel"><div class="filter-row" id="bank-filters"></div><div id="bank-list"></div></div>
+      </section>
+
+      <section class="view wrap" data-view="mistakes" aria-labelledby="mistakes-title">
+        <div class="section-heading heading-row">
+          <div><p class="eyebrow">温故知新</p><h1 id="mistakes-title">错题本</h1><p>错题按出现次数归集，重新答对也会保留成长轨迹。</p></div>
+          <button class="button primary" id="practice-mistakes" type="button">错题再练</button>
+        </div>
+        <div id="mistakes-content"></div>
+      </section>
+
+      <section class="view wrap" data-view="history" aria-labelledby="history-title">
+        <div class="section-heading"><p class="eyebrow">学习足迹</p><h1 id="history-title">成绩统计</h1><p>所有成绩均存储在此浏览器的 LocalStorage 中。</p></div>
+        <div id="history-stats"></div><div id="history-list"></div>
+      </section>
+    </main>
+
+    <footer><span>诗卷 · 中文诗词考试</span><span>数据仅保存在本地浏览器</span></footer>
+
+    <dialog id="import-dialog" class="modal">
+      <form method="dialog" class="modal-card" id="import-form">
+        <div class="modal-heading"><div><p class="eyebrow">扩充题库</p><h2>导入 JSON 题库</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+        <p class="muted">选择 JSON 文件或粘贴内容。导入前会校验题型、答案及选项格式。</p>
+        <label class="file-drop" for="bank-file"><strong>选择 JSON 文件</strong><span id="file-name">支持 .json 格式</span><input id="bank-file" type="file" accept="application/json,.json" /></label>
+        <label for="bank-json" class="textarea-label">或粘贴 JSON</label>
+        <textarea id="bank-json" rows="8" placeholder='[{"id":"my-1","type":"choice",...}]'></textarea>
+        <div class="import-help"><button type="button" class="text-button" id="download-template">下载格式模板</button><span>同 ID 题目将被新内容覆盖</span></div>
+        <p class="form-message" id="import-message" role="alert"></p>
+        <div class="modal-actions"><button class="button ghost" value="cancel">取消</button><button class="button primary" type="submit" value="default">校验并导入</button></div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
