@@ -127,11 +127,18 @@ select { min-width: 140px; padding: 9px 34px 9px 12px; color: var(--ink); backgr
 .question-number { font-family: var(--serif); font-weight: 700; }
 .question-type { padding: 3px 9px; color: var(--red); background: rgba(184,75,62,.08); border-radius: 99px; font-size: 11px; }
 .question-prompt { margin-bottom: 20px; font-family: var(--serif); font-size: 18px; line-height: 1.75; white-space: pre-line; }
+.question-images { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-bottom: 20px; }
+.question-images figure { max-width: 100%; margin: 0; }
+.question-images img { display: block; max-width: 100%; width: auto; height: auto; max-height: 450px; object-fit: contain; }
+.question-images figcaption { margin-top: 5px; color: var(--muted); text-align: center; }
 .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(247,243,233,.4); cursor: pointer; transition: .18s ease; }
 .option:hover, .option:has(input:checked) { border-color: rgba(184,75,62,.48); background: rgba(184,75,62,.05); }
 .option input { accent-color: var(--red); }
 .blank-inputs { display: grid; gap: 12px; }
+.match-options { display: grid; gap: 10px; }
+.match-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px 16px; }
+.match-row select { width: 100%; min-width: 0; }
 .blank-row { display: flex; align-items: center; gap: 10px; }
 .blank-row span { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
 .answer-input, textarea.answer-input { width: 100%; padding: 11px 13px; color: var(--ink); background: rgba(255,255,255,.62); border: 1px solid var(--line); border-radius: 3px; resize: vertical; }
@@ -165,7 +172,7 @@ select { min-width: 140px; padding: 9px 34px 9px 12px; color: var(--ink); backgr
 .status-mark { flex: 0 0 auto; color: var(--success); font-weight: 600; }
 .wrong .status-mark { color: var(--danger); }
 .answer-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
-.answer-box { padding: 10px 12px; background: rgba(25,60,57,.05); font-size: 13px; }
+.answer-box { padding: 10px 12px; background: rgba(25,60,57,.05); font-size: 13px; white-space: pre-line; }
 .answer-box span { display: block; color: var(--muted); font-size: 10px; }
 .analysis { margin: 0; padding-top: 13px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
 
@@ -259,6 +266,7 @@ footer { min-height: 72px; padding: 22px max(24px, calc((100% - 1180px)/2)); dis
   .history-row { grid-template-columns: 1fr 80px 38px; }
   .history-row > small { display: none; }
   .answer-compare { grid-template-columns: 1fr; }
+  .match-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 470px) {

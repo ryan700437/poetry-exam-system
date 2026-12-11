@@ -1,7 +1,10 @@
 export const QUESTION_TYPES = Object.freeze({
-  choice: "选择题",
+  choice: "单选题",
+  multiple: "多选题",
   fill: "填空题",
   judge: "判断题",
+  match: "连线题",
+  clue: "线索题",
   recite: "默写题",
 });
 
@@ -18,6 +21,20 @@ function hasText(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function isOptionIndex(value, options) {
+  return Number.isInteger(value) && value >= 0 && value < options.length;
+}
+
+function validOptionList(options) {
+  return Array.isArray(options) && options.length >= 2 && options.every(hasText);
+}
+
+function validSelections(selections, options) {
+  return Array.isArray(selections) && selections.length > 0 &&
+    selections.every((value) => isOptionIndex(value, options)) &&
+    new Set(selections).size === selections.length;
+}
+
 function validateQuestion(question, index) {
   const prefix = `第 ${index + 1} 题`;
   if (!question || typeof question !== "object" || Array.isArray(question)) return `${prefix}不是有效对象`;
@@ -25,13 +42,24 @@ function validateQuestion(question, index) {
   if (!Object.hasOwn(QUESTION_TYPES, question.type)) return `${prefix}的 type 必须是 choice、fill、judge 或 recite`;
   if (!hasText(question.prompt)) return `${prefix}缺少题干 prompt`;
   if (!hasText(question.analysis)) return `${prefix}缺少答案解析 analysis`;
+  if (question.images !== undefined && (!Array.isArray(question.images) || question.images.some((image) =>
+    typeof image !== "string" || !/^[a-z0-9][a-z0-9-]*\.webp$/.test(image)))) {
+    return `${prefix}的 images 必须是本题库中的 WebP 图片文件名数组`;
+  }
 
-  if (question.type === "choice") {
-    if (!Array.isArray(question.options) || question.options.length < 2 || question.options.some((item) => !hasText(item))) {
-      return `${prefix}的选择题 options 至少需要两个非空选项`;
-    }
-    if (!Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.options.length) {
-      return `${prefix}的选择题 answer 必须是从 0 开始的选项序号`;
+  if (["choice", "multiple", "match"].includes(question.type) && !validOptionList(question.options)) {
+    return `${prefix}的 options 至少需要两个非空选项`;
+  }
+  if (question.type === "choice" && !isOptionIndex(question.answer, question.options)) {
+    return `${prefix}的单选题 answer 必须是从 0 开始的选项序号`;
+  }
+  if (question.type === "multiple" && !validSelections(question.answer, question.options)) {
+    return `${prefix}的多选题 answer 必须是有效且不重复的选项序号数组`;
+  }
+  if (question.type === "match") {
+    if (!validOptionList(question.items)) return `${prefix}的连线题 items 至少需要两个非空待匹配项`;
+    if (!validSelections(question.answer, question.options) || question.answer.length !== question.items.length) {
+      return `${prefix}的连线题 answer 必须为每个待匹配项指定一个有效且不重复的选项序号`;
     }
   }
   if (question.type === "judge" && typeof question.answer !== "boolean") return `${prefix}的判断题 answer 必须是 true 或 false`;
@@ -43,9 +71,11 @@ function validateQuestion(question, index) {
       return `${prefix}的 alternatives 必须是与各空对应的字符串数组`;
     }
   }
-  if (question.type === "recite" && !hasText(question.answer)) return `${prefix}的默写题 answer 必须是非空字符串`;
-  if (question.alternatives !== undefined && question.type === "recite" && (!Array.isArray(question.alternatives) || question.alternatives.some((item) => !hasText(item)))) {
-    return `${prefix}的 alternatives 必须是字符串数组`;
+  if (["clue", "recite"].includes(question.type)) {
+    if (!hasText(question.answer)) return `${prefix}的 answer 必须是非空字符串`;
+    if (question.alternatives !== undefined && (!Array.isArray(question.alternatives) || !question.alternatives.every(hasText))) {
+      return `${prefix}的 alternatives 必须是字符串数组`;
+    }
   }
   return null;
 }
@@ -101,7 +131,17 @@ function answerMatches(actual, accepted) {
 }
 
 export function gradeQuestion(question, userAnswer) {
-  if (question.type === "choice") return Number(userAnswer) === question.answer;
+  if (question.type === "choice") {
+    return (typeof userAnswer === "number" || hasText(userAnswer)) && Number(userAnswer) === question.answer;
+  }
+  if (question.type === "multiple") {
+    return validSelections(userAnswer, question.options) && userAnswer.length === question.answer.length &&
+      question.answer.every((value) => userAnswer.includes(value));
+  }
+  if (question.type === "match") {
+    return Array.isArray(userAnswer) && userAnswer.length === question.answer.length &&
+      question.answer.every((value, index) => userAnswer[index] === value);
+  }
   if (question.type === "judge") {
     const parsed = userAnswer === true || userAnswer === "true" ? true : userAnswer === false || userAnswer === "false" ? false : null;
     return parsed !== null && parsed === question.answer;
@@ -113,18 +153,29 @@ export function gradeQuestion(question, userAnswer) {
       return answerMatches(userAnswer[index], accepted);
     });
   }
-  if (question.type === "recite") return answerMatches(userAnswer, [question.answer, ...(question.alternatives ?? [])]);
+  if (["clue", "recite"].includes(question.type)) return answerMatches(userAnswer, [question.answer, ...(question.alternatives ?? [])]);
   return false;
+}
+
+function formatMatches(question, selections) {
+  return question.items.map((item, index) => `${item} → ${question.options[selections[index]] ?? "未配对"}`).join("\n");
 }
 
 export function formatCorrectAnswer(question) {
   if (question.type === "choice") return question.options[question.answer];
+  if (question.type === "multiple") return question.answer.map((index) => question.options[index]).join(" / ");
+  if (question.type === "match") return formatMatches(question, question.answer);
   if (question.type === "judge") return question.answer ? "正确" : "错误";
   if (question.type === "fill") return question.answer.join(" / ");
   return question.answer;
 }
 
 export function formatUserAnswer(question, answer) {
+  if (question.type === "multiple" || question.type === "match") {
+    if (!Array.isArray(answer) || !answer.some((index) => isOptionIndex(index, question.options))) return "未作答";
+    if (question.type === "match") return formatMatches(question, answer);
+    return answer.map((index) => question.options[index]).filter(Boolean).join(" / ");
+  }
   if (answer === undefined || answer === null || answer === "" || (Array.isArray(answer) && answer.every((item) => !item))) return "未作答";
   if (question.type === "choice") return question.options[Number(answer)] ?? "未作答";
   if (question.type === "judge") return answer === true || answer === "true" ? "正确" : "错误";
@@ -133,7 +184,11 @@ export function formatUserAnswer(question, answer) {
 }
 
 export function isAnswered(question, answer) {
-  if (question.type === "fill") return Array.isArray(answer) && answer.every((item) => hasText(item));
+  if (question.type === "multiple") return validSelections(answer, question.options);
+  if (question.type === "match") return Array.isArray(answer) && answer.length === question.items.length &&
+    question.items.every((_, index) => isOptionIndex(answer[index], question.options));
+  if (question.type === "fill") return Array.isArray(answer) && answer.length === question.answer.length &&
+    question.answer.every((_, index) => hasText(answer[index]));
   if (question.type === "choice" || question.type === "judge") return answer !== undefined && answer !== null && answer !== "";
   return hasText(answer);
 }
