@@ -1,4 +1,4 @@
-export const defaultQuestionBank = [
+export const sampleQuestionBank = [
   {
     id: "choice-001", type: "choice", prompt: "“但愿人长久，千里共婵娟”出自哪位词人？",
     options: ["苏轼", "辛弃疾", "李清照", "柳永"], answer: 0,
@@ -85,3 +85,16 @@ export const defaultQuestionBank = [
     analysis: "诗人以落花化泥护花作喻，表达离任后仍愿关心国家命运的情怀。", source: "龚自珍《己亥杂诗》"
   }
 ];
+
+export const defaultQuestionBankURL = new URL("../banks/autumn-2026.json", import.meta.url);
+
+export function getCustomQuestions(savedBank, defaultBank) {
+  const builtIns = new Map([...sampleQuestionBank, ...defaultBank].map((question) => [question.id, JSON.stringify(question)]));
+  return savedBank.filter((question) => builtIns.get(question.id) !== JSON.stringify(question));
+}
+
+export function mergeQuestionBanks(defaultBank, customQuestions) {
+  const merged = new Map(defaultBank.map((question) => [question.id, question]));
+  for (const question of customQuestions) merged.set(question.id, question);
+  return [...merged.values()];
+}

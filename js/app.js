@@ -11,13 +11,15 @@ import {
   shuffle,
   validateQuestionBank,
 } from "./core.js";
-import { defaultQuestionBank } from "./data.js";
+import { defaultQuestionBankURL, getCustomQuestions, mergeQuestionBanks, sampleQuestionBank } from "./data.js";
 import { createStorage } from "./storage.js";
 
 const store = createStorage();
-const typeShort = { choice: "选", fill: "填", judge: "判", recite: "默" };
+const typeShort = { choice: "单", multiple: "多", fill: "填", judge: "判", match: "连", clue: "猜", recite: "默" };
+let defaultQuestionBank = sampleQuestionBank;
 const state = {
-  bank: store.loadBank(defaultQuestionBank),
+  bank: [],
+  customQuestions: [],
   history: store.loadHistory(),
   session: store.loadSession(),
   result: null,
@@ -84,7 +86,7 @@ function renderHome() {
     <article class="stat-card"><span>今日可练</span><strong>${state.bank.length}</strong><small>道诗词题目</small></article>
     <article class="stat-card"><span>完成考试</span><strong>${stats.attempts}</strong><small>次记录</small></article>
     <article class="stat-card"><span>平均成绩</span><strong>${stats.average}</strong><small>满分 100</small></article>
-    <article class="stat-card"><span>题型覆盖</span><strong>${Object.values(bankCounts).filter(Boolean).length}</strong><small>共 4 类题型</small></article>`;
+    <article class="stat-card"><span>题型覆盖</span><strong>${Object.values(bankCounts).filter(Boolean).length}</strong><small>当前题库</small></article>`;
 }
 
 function initializeCounts() {
@@ -138,12 +140,25 @@ function startSession(questions, durationMinutes, mode = "random") {
   setHash("exam");
 }
 
+function renderQuestionImages(question) {
+  if (!question.images?.length) return "";
+  return `<div class="question-images">${question.images.map((image, index) => {
+    const url = new URL(`../assets/questions/${encodeURIComponent(image)}`, import.meta.url);
+    const label = question.images.length > 1 ? `图 ${String.fromCharCode(65 + index)}` : "题图";
+    return `<figure><img src="${escapeHTML(url.href)}" alt="${label}" />${question.images.length > 1 ? `<figcaption>${label}</figcaption>` : ""}</figure>`;
+  }).join("")}</div>`;
+}
+
 function renderQuestion(question, index) {
   let answerArea = "";
+  const id = escapeHTML(question.id);
   const saved = state.session.answers[question.id];
-  if (question.type === "choice") {
-    answerArea = `<div class="options">${question.options.map((option, optionIndex) => `
-      <label class="option"><input type="radio" name="answer-${escapeHTML(question.id)}" data-question="${escapeHTML(question.id)}" value="${optionIndex}" ${Number(saved) === optionIndex ? "checked" : ""} /><span>${String.fromCharCode(65 + optionIndex)}. ${escapeHTML(option)}</span></label>`).join("")}</div>`;
+  if (question.type === "choice" || question.type === "multiple") {
+    const multiple = question.type === "multiple";
+    answerArea = `<div class="options">${question.options.map((option, optionIndex) => {
+      const checked = multiple ? saved?.includes(optionIndex) : saved != null && Number(saved) === optionIndex;
+      return `<label class="option"><input type="${multiple ? "checkbox" : "radio"}" name="answer-${id}" data-question="${id}" value="${optionIndex}" ${checked ? "checked" : ""} /><span>${String.fromCharCode(65 + optionIndex)}. ${escapeHTML(option)}</span></label>`;
+    }).join("")}</div>`;
   } else if (question.type === "judge") {
     answerArea = `<div class="options">
       <label class="option"><input type="radio" name="answer-${escapeHTML(question.id)}" data-question="${escapeHTML(question.id)}" value="true" ${saved === true || saved === "true" ? "checked" : ""} /><span>正确</span></label>
@@ -151,12 +166,22 @@ function renderQuestion(question, index) {
     </div>`;
   } else if (question.type === "fill") {
     answerArea = `<div class="blank-inputs">${question.answer.map((_, blankIndex) => `<label class="blank-row"><span>第 ${blankIndex + 1} 空</span><input class="answer-input" type="text" autocomplete="off" data-question="${escapeHTML(question.id)}" data-blank="${blankIndex}" value="${escapeHTML(saved?.[blankIndex] ?? "")}" placeholder="请输入诗句" /></label>`).join("")}</div>`;
+  } else if (question.type === "match") {
+    answerArea = `<div class="match-options">${question.items.map((item, itemIndex) => `
+      <label class="match-row"><span>${itemIndex + 1}. ${escapeHTML(item)}</span>
+        <select data-question="${id}" data-match="${itemIndex}">
+          <option value="">请选择匹配项</option>
+          ${question.options.map((option, optionIndex) => `<option value="${optionIndex}" ${saved?.[itemIndex] === optionIndex ? "selected" : ""}>${String.fromCharCode(65 + optionIndex)}. ${escapeHTML(option)}</option>`).join("")}
+        </select>
+      </label>`).join("")}</div>`;
+  } else if (question.type === "clue") {
+    answerArea = `<input class="answer-input" type="text" autocomplete="off" aria-label="线索题答案" data-question="${id}" value="${escapeHTML(saved)}" placeholder="请输入答案" />`;
   } else {
     answerArea = `<textarea class="answer-input" rows="4" data-question="${escapeHTML(question.id)}" placeholder="请在此默写，标点和空格不影响判分">${escapeHTML(saved ?? "")}</textarea>`;
   }
   return `<article class="question-card" id="question-${index + 1}">
     <div class="question-meta"><span class="question-number">第 ${index + 1} 题</span><span class="question-type">${QUESTION_TYPES[question.type]}</span></div>
-    <p class="question-prompt">${escapeHTML(question.prompt)}</p>${answerArea}
+    <p class="question-prompt">${escapeHTML(question.prompt)}</p>${renderQuestionImages(question)}${answerArea}
   </article>`;
 }
 
@@ -181,10 +206,21 @@ function captureAnswer(target) {
   const question = state.session.questions.find((item) => item.id === target.dataset.question);
   if (!question) return;
   if (question.type === "choice") state.session.answers[question.id] = Number(target.value);
+  else if (question.type === "multiple") {
+    const selected = new Set(state.session.answers[question.id]);
+    const option = Number(target.value);
+    if (target.checked) selected.add(option);
+    else selected.delete(option);
+    state.session.answers[question.id] = [...selected].sort((a, b) => a - b);
+  }
   else if (question.type === "judge") state.session.answers[question.id] = target.value === "true";
   else if (question.type === "fill") {
     const values = state.session.answers[question.id] ?? Array(question.answer.length).fill("");
     values[Number(target.dataset.blank)] = target.value;
+    state.session.answers[question.id] = values;
+  } else if (question.type === "match") {
+    const values = state.session.answers[question.id] ?? Array(question.items.length).fill(null);
+    values[Number(target.dataset.match)] = target.value === "" ? null : Number(target.value);
     state.session.answers[question.id] = values;
   } else state.session.answers[question.id] = target.value;
   store.saveSession(state.session);
@@ -263,6 +299,7 @@ function renderResult(record) {
   <div class="section-heading"><p class="eyebrow">答案解析</p><h2>逐题回顾</h2></div>
   <div class="review-list">${record.details.map((detail, index) => `<article class="review-card ${detail.correct ? "" : "wrong"}">
     <div class="review-title"><h3>${index + 1}. ${escapeHTML(detail.question.prompt)}</h3><span class="status-mark">${detail.correct ? "✓ 回答正确" : "× 回答错误"}</span></div>
+    ${renderQuestionImages(detail.question)}
     <div class="answer-compare"><div class="answer-box"><span>你的答案</span>${escapeHTML(formatUserAnswer(detail.question, detail.userAnswer))}</div><div class="answer-box"><span>参考答案</span>${escapeHTML(formatCorrectAnswer(detail.question))}</div></div>
     <p class="analysis"><strong>解析：</strong>${escapeHTML(detail.question.analysis)}</p>
   </article>`).join("")}</div>`;
@@ -289,10 +326,10 @@ function renderHistory() {
 }
 
 function mergeImportedQuestions(questions) {
-  const merged = new Map(state.bank.map((question) => [question.id, question]));
-  questions.forEach((question) => merged.set(question.id, question));
-  state.bank = [...merged.values()];
-  store.saveBank(state.bank);
+  const customQuestions = mergeQuestionBanks(state.customQuestions, questions);
+  if (!store.saveBank(customQuestions)) throw new Error("无法保存题库，请检查浏览器存储空间后重试。");
+  state.customQuestions = customQuestions;
+  state.bank = mergeQuestionBanks(defaultQuestionBank, customQuestions);
   initializeCounts();
   renderBank();
   renderHome();
@@ -398,17 +435,28 @@ function bindEvents() {
     } catch (error) { message.textContent = error instanceof SyntaxError ? "JSON 格式无法解析，请检查逗号和引号。" : error.message; }
   });
   $("#export-bank").addEventListener("click", () => downloadJSON("诗词题库.json", state.bank));
-  $("#download-template").addEventListener("click", () => downloadJSON("题库导入模板.json", defaultQuestionBank.slice(0, 4)));
+  $("#download-template").addEventListener("click", () => {
+    const examples = [...sampleQuestionBank, ...defaultQuestionBank];
+    const template = Object.keys(QUESTION_TYPES).map((type) => examples.find((question) => question.type === type)).filter(Boolean);
+    downloadJSON("题库导入模板.json", template);
+  });
 
   window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
 }
 
-function init() {
-  const bankValidation = validateQuestionBank(state.bank);
-  if (!bankValidation.valid) {
-    state.bank = structuredClone(defaultQuestionBank);
-    store.saveBank(state.bank);
+async function init() {
+  try {
+    const response = await fetch(defaultQuestionBankURL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = validateQuestionBank(await response.json());
+    if (!result.valid) throw new Error(result.errors[0]);
+    defaultQuestionBank = result.questions;
+  } catch {
+    showToast("秋季题库暂时无法加载，已显示示例题。请刷新重试。");
   }
+  const saved = validateQuestionBank(store.loadBank([]));
+  state.customQuestions = saved.valid ? getCustomQuestions(saved.questions, defaultQuestionBank) : [];
+  state.bank = mergeQuestionBanks(defaultQuestionBank, state.customQuestions);
   initializeCounts();
   bindEvents();
   renderHome();
